@@ -1,0 +1,508 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="F5-TTS Vietnamese" Width="1264" Height="760" MinWidth="680" MinHeight="540"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Typography.NumeralAlignment="Tabular">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Canvas" Color="#F3F3F3"/>
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="Subtle" Color="#F9F9F9"/>
+        <SolidColorBrush x:Key="Ink" Color="#1A1A1A"/>
+        <SolidColorBrush x:Key="SecondaryInk" Color="#5C5C5C"/>
+        <SolidColorBrush x:Key="BorderInk" Color="#E5E5E5"/>
+        <SolidColorBrush x:Key="Accent" Color="#0067C0"/>
+        <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="AccentTint" Color="#EAF3FA"/>
+        <SolidColorBrush x:Key="Success" Color="#0F7B0F"/>
+        <SolidColorBrush x:Key="Warning" Color="#9D5D00"/>
+        <SolidColorBrush x:Key="Danger" Color="#C42B1C"/>
+
+        <Style x:Key="KeyboardFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" BorderBrush="{StaticResource Accent}" CornerRadius="5"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="16"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInk}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="LineHeight" Value="28"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderInk}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderInk}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Fill" CornerRadius="4" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+                            <Border x:Name="Hover" CornerRadius="4" Background="#100067C0" Visibility="Collapsed"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Fill" Property="Opacity" Value="0.75"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="Foreground" Value="{StaticResource OnAccent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderInk}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <Border CornerRadius="4" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+                            <Border x:Name="Ring" Margin="-2" CornerRadius="5" BorderBrush="{StaticResource Accent}"
+                                    BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.56"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border Background="Transparent" Padding="0,4" SnapsToDevicePixels="True">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="Check" Width="18" Height="18" BorderThickness="1" CornerRadius="3"
+                                        Background="{StaticResource Surface}" BorderBrush="{StaticResource SecondaryInk}">
+                                    <Path x:Name="Tick" Data="M 1,5 L 4,8 L 10,1" StrokeThickness="2"
+                                          Stroke="{StaticResource OnAccent}" StrokeLineJoin="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </Border>
+                                <ContentPresenter RecognizesAccessKey="True" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Check" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Check" Property="Background" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Check" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.56"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="NavFill" CornerRadius="4" Background="Transparent">
+                            <Grid>
+                                <Border x:Name="Indicator" HorizontalAlignment="Left" Width="3" Height="20"
+                                        CornerRadius="1.5" Background="{StaticResource Accent}" Visibility="Collapsed"/>
+                                <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" Margin="12,0"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavFill" Property="Background" Value="{StaticResource Surface}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="NavFill" Property="Background" Value="{StaticResource AccentTint}"/>
+                                <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource Subtle}"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryInk}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderInk}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="SeparatorVisibility" Value="Collapsed"/>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ToolTip" Value="{Binding Detail}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Subtle}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentTint}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}"
+                                BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter Margin="11,0" VerticalAlignment="Center" SnapsToDevicePixels="True"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="RailColumn" Width="224"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="DrawerShade" Grid.ColumnSpan="2" Panel.ZIndex="1" Background="#40000000" Visibility="Collapsed"/>
+        <Border x:Name="Rail" Grid.ColumnSpan="2" HorizontalAlignment="Left" Width="224" Panel.ZIndex="2"
+                Background="{StaticResource Subtle}" BorderBrush="{StaticResource BorderInk}" BorderThickness="0,0,1,0"
+                KeyboardNavigation.TabNavigation="Local">
+            <StackPanel Margin="16,24">
+                <Grid Margin="8,0,0,16">
+                    <TextBlock Text="F5-TTS Vietnamese" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button x:Name="CloseNav" HorizontalAlignment="Right" Content="×" FontSize="18" Padding="4,0"
+                            Visibility="Collapsed" AutomationProperties.Name="Đóng điều hướng"/>
+                </Grid>
+                <RadioButton x:Name="NavFolders" Style="{StaticResource NavItem}" GroupName="Sections" IsChecked="True" Content="Thư mục"/>
+                <RadioButton x:Name="NavVoice" Style="{StaticResource NavItem}" GroupName="Sections" Content="Giọng đọc"/>
+                <RadioButton x:Name="NavQueue" Style="{StaticResource NavItem}" GroupName="Sections" Content="Danh sách tệp"/>
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="Workspace" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="24,16,24,16">
+                <Button x:Name="OpenNav" Content="☰" Margin="0,0,12,0" Padding="8,0" Height="32"
+                        VerticalAlignment="Top" Visibility="Collapsed" AutomationProperties.Name="Mở điều hướng"/>
+                <StackPanel>
+                    <TextBlock Text="Tạo âm thanh hàng loạt" FontSize="28" FontWeight="SemiBold" LineHeight="36"/>
+                    <TextBlock Text="ViVoice · 24 kHz" Style="{StaticResource Caption}"/>
+                </StackPanel>
+            </StackPanel>
+            <ScrollViewer x:Name="WorkScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="24,0,24,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="SettingsColumn" Width="1.1*"/>
+                        <ColumnDefinition x:Name="ContentGap" Width="16"/>
+                        <ColumnDefinition x:Name="QueueColumn" Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <Border x:Name="FoldersCard" Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Thư mục" Margin="0,0,0,12"/>
+                                <Label Content="Văn bản (.txt)" Target="{Binding ElementName=InputBox}" Margin="0,0,0,4"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="ChooseInput" DockPanel.Dock="Right" Content="_Chọn…" Margin="8,0,0,0"
+                                            AutomationProperties.Name="Chọn thư mục văn bản"/>
+                                    <TextBox x:Name="InputBox" AutomationProperties.Name="Thư mục văn bản"
+                                             ToolTip="Dán hoặc nhập đường dẫn thư mục."/>
+                                </DockPanel>
+                                <Label Content="Nơi lưu âm thanh" Target="{Binding ElementName=OutputBox}" Margin="0,0,0,4"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="ChooseOutput" DockPanel.Dock="Right" Content="Chọn…" Margin="8,0,0,0"
+                                            AutomationProperties.Name="Chọn thư mục lưu âm thanh"/>
+                                    <TextBox x:Name="OutputBox" AutomationProperties.Name="Thư mục lưu âm thanh"
+                                             ToolTip="Dán hoặc nhập đường dẫn thư mục."/>
+                                </DockPanel>
+                                <Label Content="Định dạng đầu ra" Target="{Binding ElementName=OutputFormat}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="OutputFormat" SelectedIndex="0" SelectedValuePath="Tag" Margin="0,0,0,8"
+                                          AutomationProperties.Name="Định dạng đầu ra">
+                                    <ComboBoxItem Content="M4A · AAC 48 kbps" Tag="m4a"/>
+                                    <ComboBoxItem Content="WAV · PCM 24 kHz" Tag="wav"/>
+                                </ComboBox>
+                                <CheckBox x:Name="OverwriteBox" Content="_Ghi đè tệp đã có" FontWeight="SemiBold" IsChecked="False"/>
+                                <TextBlock x:Name="OverwriteHint" Style="{StaticResource Caption}" Text="Tệp cùng định dạng đã có sẽ được bỏ qua." Margin="20,0,0,0"/>
+                                <Button x:Name="OpenOutput" Content="Mở thư mục lưu" IsEnabled="False"
+                                        HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="VoiceCard" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Giọng đọc" Margin="0,0,0,12"/>
+                                <Label Content="Hồ sơ giọng" Target="{Binding ElementName=VoiceProfile}" Margin="0,0,0,4"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="PreviewProfile" DockPanel.Dock="Right" Content="Nghe thử hồ sơ" MinWidth="112"
+                                            Margin="8,0,0,0"/>
+                                    <Button x:Name="SaveProfile" DockPanel.Dock="Right" Content="Lưu hồ sơ" Margin="8,0,0,0"/>
+                                    <ComboBox x:Name="VoiceProfile" IsEditable="True" IsTextSearchEnabled="False"
+                                              AutomationProperties.Name="Chọn hồ sơ hoặc nhập tên mới"/>
+                                </DockPanel>
+                                <Label Content="Tệp giọng mẫu" Target="{Binding ElementName=ReferenceBox}" Margin="0,0,0,4"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="ChooseReference" DockPanel.Dock="Right" Content="Chọn…" Margin="8,0,0,0"
+                                            AutomationProperties.Name="Chọn tệp giọng mẫu"/>
+                                    <TextBox x:Name="ReferenceBox" IsReadOnly="True" AutomationProperties.Name="Tệp giọng mẫu"/>
+                                </DockPanel>
+                                <Label Content="Lời trong đoạn thu" Target="{Binding ElementName=ReferenceWords}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="ReferenceWords" Height="56" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Margin="0,0,0,12"
+                                         AutomationProperties.Name="Lời trong đoạn thu"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <Label Content="Tốc độ (×)" Target="{Binding ElementName=SpeedBox}" FontSize="12" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="SpeedBox" AutomationProperties.Name="Tốc độ đọc"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                        <Label Content="Giữa đoạn (giây)" Target="{Binding ElementName=ParagraphPauseBox}" FontSize="12" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="ParagraphPauseBox" AutomationProperties.Name="Nghỉ giữa các đoạn tính bằng giây"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <Label Content="Chia đoạn (giây)" Target="{Binding ElementName=ChunkPauseBox}" FontSize="12" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="ChunkPauseBox" AutomationProperties.Name="Nghỉ giữa các phần của một đoạn dài tính bằng giây"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Expander Header="Nghe thử" Margin="0,16,0,0" FocusVisualStyle="{StaticResource KeyboardFocus}">
+                                    <StackPanel Margin="0,8,0,0">
+                                        <TextBlock Style="{StaticResource Caption}" Text="Để trống để nghe đoạn đầu của chương đang chọn." Margin="0,0,0,4"/>
+                                        <TextBox x:Name="PreviewWords" Height="60" TextWrapping="Wrap" AcceptsReturn="True"
+                                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Nội dung nghe thử"/>
+                                        <Button x:Name="Preview" Content="Tạo và nghe thử" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <Border x:Name="QueueCard" Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="0">
+                        <StackPanel>
+                            <DockPanel Margin="16,16,16,12">
+                                <TextBlock x:Name="QueueCount" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" Text="0 tệp"/>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Danh sách tệp"/>
+                            </DockPanel>
+                            <DockPanel Margin="16,0,16,8">
+                                <ComboBox x:Name="QueueFilter" DockPanel.Dock="Right" Width="140" Margin="8,0,0,0"
+                                          SelectedIndex="0" SelectedValuePath="Tag" AutomationProperties.Name="Lọc trạng thái">
+                                    <ComboBoxItem Content="Tất cả trạng thái" Tag="all"/>
+                                    <ComboBoxItem Content="Chưa có âm thanh" Tag="missing"/>
+                                    <ComboBoxItem Content="Cấu hình cũ" Tag="old"/>
+                                    <ComboBoxItem Content="Chưa rõ cấu hình" Tag="unknown"/>
+                                    <ComboBoxItem Content="Có lỗi" Tag="error"/>
+                                    <ComboBoxItem Content="Đã có âm thanh" Tag="existing"/>
+                                </ComboBox>
+                                <Grid>
+                                    <TextBox x:Name="SearchBox" AutomationProperties.Name="Tìm tên chương"/>
+                                    <TextBlock Text="Tìm tên chương" IsHitTestVisible="False" VerticalAlignment="Center" Margin="9,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Setter Property="Foreground" Value="{StaticResource SecondaryInk}"/>
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Text, ElementName=SearchBox}" Value=""/>
+                                                            <Condition Binding="{Binding IsKeyboardFocused, ElementName=SearchBox}" Value="False"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </DockPanel>
+                            <WrapPanel Margin="16,0,8,4">
+                                <Button x:Name="SelectVisible" Content="Chọn đang lọc" Margin="0,0,8,8"/>
+                                <Button x:Name="ClearSelection" Content="Bỏ chọn tất cả" Margin="0,0,8,8"/>
+                                <Button x:Name="SelectOld" Content="Chọn tệp cũ" Margin="0,0,8,8"/>
+                                <Button x:Name="RetryErrors" Content="Chạy lại tệp lỗi" Margin="0,0,8,8"/>
+                                <Button x:Name="Preflight" Content="Kiểm tra" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="PlanSummary" Style="{StaticResource Caption}" Margin="16,0,16,8"/>
+                            <DockPanel x:Name="ResumePanel" Visibility="Collapsed" Margin="16,0,16,12">
+                                <Button x:Name="ResumeBatch" DockPanel.Dock="Right" Content="Tiếp tục lượt dở"
+                                        Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ResumeHint" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Grid Height="324" Margin="0,0,0,8">
+                                <DataGrid x:Name="Queue" Background="{StaticResource Surface}" BorderThickness="0" RowHeight="36"
+                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource BorderInk}"
+                                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
+                                          CanUserReorderColumns="False" CanUserResizeColumns="False"
+                                          AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          EnableRowVirtualization="True" AutomationProperties.Name="Danh sách tệp văn bản">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Width="42">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox IsChecked="{Binding Checked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              IsEnabled="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                              MinHeight="24" HorizontalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Tệp văn bản" Width="*" MinWidth="140">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Trạng thái" Width="140">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Detail}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource SecondaryInk}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding State}" Value="working">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding State}" Value="saved">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Success}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding State}" Value="stopped">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Warning}"/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding State}" Value="error">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock x:Name="QueueEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Text="Chọn thư mục để xem danh sách tệp." Foreground="{StaticResource SecondaryInk}"/>
+                            </Grid>
+                            <WrapPanel Margin="16,0,8,4">
+                                <Button x:Name="PlayOutput" Content="Nghe âm thanh" Margin="0,0,8,8"/>
+                                <Button x:Name="StopAudio" Content="Dừng nghe" Margin="0,0,8,8"/>
+                                <Button x:Name="LocateOutput" Content="Vị trí tệp" Margin="0,0,8,8"/>
+                                <Button x:Name="FileDetails" Content="Chi tiết" Margin="0,0,8,8"/>
+                                <TextBlock x:Name="AudioInfo" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+            <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderInk}" BorderThickness="0,1,0,0">
+                <StackPanel>
+                    <ProgressBar x:Name="Progress" Height="4" Minimum="0" Maximum="1" BorderThickness="0"
+                                 Foreground="{StaticResource Accent}" Background="{StaticResource Subtle}"
+                                 AutomationProperties.Name="Tiến độ xử lý"/>
+                    <DockPanel Margin="24,12,24,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="PauseBatch" Content="Tạm dừng" IsEnabled="False" Margin="0,0,8,0"/>
+                            <Button x:Name="Stop" Content="Dừng" IsEnabled="False" MinWidth="64" Margin="0,0,8,0"/>
+                            <Button x:Name="Start" Content="_Tạo âm thanh" Style="{StaticResource PrimaryButton}" IsEnabled="False" MinWidth="112"/>
+                        </StackPanel>
+                        <TextBlock x:Name="StatusLabel" Text="Chọn thư mục chứa các tệp văn bản UTF-8."
+                                   Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

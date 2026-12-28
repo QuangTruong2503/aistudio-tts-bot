@@ -1,0 +1,6 @@
+/.venv/
+/F5-TTS-Vietnamese/
+/F5-TTS-Vietnamese-ViVoice/
+/output/
+__pycache__/
+.env
