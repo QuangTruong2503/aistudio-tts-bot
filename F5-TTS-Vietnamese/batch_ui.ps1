@@ -4,11 +4,19 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
 
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$portablePython = Join-Path $PSScriptRoot 'vieneu-cpu\python.exe'
+$hasPortable = [IO.File]::Exists($portablePython)
 $vieNeuPython = Join-Path $PSScriptRoot '.venv-vieneu\Scripts\python.exe'
-if (![IO.File]::Exists($vieNeuPython)) {
+if (![IO.File]::Exists($vieNeuPython) -and !$hasPortable) {
     $vieNeuPython = Join-Path $PSScriptRoot '..\vieneu-tts\.venv\Scripts\python.exe'
 }
-$vieNeuAssets = Join-Path (Split-Path (Split-Path $vieNeuPython)) 'Lib\site-packages\vieneu\assets\voices_v3_turbo.json'
+$vieNeuHome = Split-Path (Split-Path $vieNeuPython)
+if ($hasPortable -and !(Test-Path -LiteralPath (Join-Path $vieNeuHome 'Lib\site-packages\vieneu\assets\voices_v3_turbo.json'))) {
+    $vieNeuPython = $portablePython
+    $vieNeuHome = Split-Path $portablePython
+}
+$vieNeuAssets = Join-Path $vieNeuHome 'Lib\site-packages\vieneu\assets\voices_v3_turbo.json'
+$hasFFmpeg = $null -ne (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)
 $workerScript = Join-Path $PSScriptRoot 'batch_vivoice.py'
 $defaultReferencePath = Join-Path $PSScriptRoot 'F5-TTS-Vietnamese\ref.wav'
 $defaultReferenceText = 'cả hai bên hãy cố gắng hiểu cho nhau'
@@ -484,7 +492,7 @@ function Set-Selection($rows, [bool]$checked, [bool]$clear = $false) {
 
 function Update-VoicePanel {
     $turbo = $engineBox.SelectedItem.Tag -eq 'vieneu'
-    $engineInfo.Text = if ($turbo) { 'VieNeu-TTS v3 Turbo · 48 kHz' } else { 'ViVoice · 24 kHz' }
+    $engineInfo.Text = if ($turbo -and $hasPortable) { 'VieNeu-TTS v3 Turbo · 48 kHz · Offline' } elseif ($turbo) { 'VieNeu-TTS v3 Turbo · 48 kHz' } else { 'ViVoice · 24 kHz' }
     $wavOption.Content = if ($turbo) { 'WAV · PCM 48 kHz' } else { 'WAV · PCM 24 kHz' }
     $f5Panel.Visibility = if ($turbo) { 'Collapsed' } else { 'Visible' }
     $vieNeuPanel.Visibility = if ($turbo) { 'Visible' } else { 'Collapsed' }
@@ -769,8 +777,12 @@ $player.Add_MediaFailed({
 function Launch-Worker($mode, $request) {
     if ($script:worker) { return }
     $runtime = $python
-    if ($request.voice.engine -eq 'vieneu' -or ($mode -eq 'resume' -and $script:resume.voice.engine -eq 'vieneu')) {
+    $jobVoice = if ($mode -eq 'resume') { $script:resume.voice } else { $request.voice }
+    if ($jobVoice.engine -eq 'vieneu') {
         $runtime = $vieNeuPython
+        if ($hasPortable -and ($mode -eq 'inspect' -or $jobVoice.backend -in 'cpu', 'int8')) {
+            $runtime = $portablePython
+        }
     }
     if ($mode -in 'inspect', 'decode-sample' -and ![IO.File]::Exists($runtime)) {
         $runtime = if ([IO.File]::Exists($python)) { $python } else { $vieNeuPython }
@@ -1156,6 +1168,11 @@ if ([IO.File]::Exists($preferencesPath)) {
     } catch {
         Set-Status "Không đọc được thiết lập đã lưu. $($_.Exception.Message)" 'Warning'
     }
+}
+if (!$hasFFmpeg) {
+    $outputFormat.SelectedValue = 'wav'
+    $outputFormat.Items[0].IsEnabled = $false
+    $outputFormat.ToolTip = 'Cài FFmpeg để xuất M4A và chỉnh tốc độ.'
 }
 Update-VoicePanel
 $script:restoring = $false

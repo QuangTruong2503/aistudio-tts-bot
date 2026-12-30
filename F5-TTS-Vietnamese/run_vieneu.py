@@ -2,8 +2,10 @@
 
 from contextlib import contextmanager
 from itertools import groupby
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import unicodedata
@@ -82,7 +84,23 @@ def plan_story(text, default, speakers):
     return jobs
 
 
+def use_bundled_models(root):
+    """Select only the package's cache, before importing transformers or Hub."""
+    cache = root / "vieneu-models"
+    if not cache.exists() and not (root / "vieneu-cpu").exists():
+        return
+    if not (cache / "manifest.json").is_file():
+        raise RuntimeError("Thiếu dữ liệu VieNeu offline. Hãy giải nén toàn bộ ZIP vào thư mục ngắn, ví dụ C:\\TTS.")
+    hub = str(cache / "hub")
+    os.environ.update(
+        HF_HOME=str(cache), HF_HUB_CACHE=hub, HUGGINGFACE_HUB_CACHE=hub,
+        TRANSFORMERS_CACHE=hub, HF_MODULES_CACHE=str(cache / "modules"),
+        HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
+    )
+
+
 def load_model(voice):
+    use_bundled_models(Path(__file__).resolve().parent)
     from vieneu import Vieneu
 
     backend = voice["backend"]
@@ -97,8 +115,13 @@ def load_model(voice):
         except (ImportError, OSError) as exc:
             raise RuntimeError("Không có CUDA. Chọn CPU hoặc chạy setup-vieneu.ps1 -Cuda.") from exc
         options.update(backend="pytorch", device="cuda")
-    return Vieneu(mode="v3turbo", backbone_repo=MODEL, max_batch_size=voice["batch_size"],
-                  max_streams=1, **options)
+    try:
+        return Vieneu(mode="v3turbo", backbone_repo=MODEL, max_batch_size=voice["batch_size"],
+                      max_streams=1, **options)
+    except OSError as exc:
+        if os.environ.get("HF_HUB_OFFLINE") != "1":
+            raise
+        raise RuntimeError(f"Không nạp được VieNeu offline. Kiểm tra thư mục mô hình và đường dẫn giải nén. {exc}") from exc
 
 
 @contextmanager
@@ -109,14 +132,22 @@ def reference_wav(path):
 
     with tempfile.TemporaryDirectory() as folder:
         wav = Path(folder) / "reference.wav"
-        result = subprocess.run(
-            ["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-map", "0:a:0",
-             "-ac", "1", "-c:a", "pcm_s16le", str(wav)], capture_output=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if result.returncode:
-            raise ValueError("Không mở được tệp mẫu. " + result.stderr.decode("utf-8", "replace"))
-        samples, _ = sf.read(wav, dtype="float32")
+        if shutil.which("ffmpeg"):
+            result = subprocess.run(
+                ["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-map", "0:a:0",
+                 "-ac", "1", "-c:a", "pcm_s16le", str(wav)], capture_output=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if result.returncode:
+                raise ValueError("Không mở được tệp mẫu. " + result.stderr.decode("utf-8", "replace"))
+            samples, _ = sf.read(wav, dtype="float32")
+        else:
+            try:
+                data, rate = sf.read(path, dtype="float32", always_2d=True)
+            except sf.LibsndfileError as exc:
+                raise ValueError("Hãy chọn tệp mẫu WAV hoặc cài FFmpeg để đọc định dạng này.") from exc
+            samples = data.mean(axis=1)
+            sf.write(wav, samples, rate)
         if not samples.size or np.max(np.abs(samples)) < 1e-4:
             raise ValueError("Tệp giọng mẫu không có tín hiệu âm thanh đủ rõ.")
         yield str(wav)
@@ -181,6 +212,8 @@ def prepare_renderer(voice, report, convert_audio, *, stream=False):
     import numpy as np
     import soundfile as sf
 
+    if voice["speed"] != 1 and not stream and not shutil.which("ffmpeg"):
+        raise ValueError("Hãy đặt tốc độ VieNeu về 1× hoặc cài FFmpeg để chỉnh tốc độ.")
     tts = load_model(voice)
     report("ready", device="GPU CUDA" if tts.backend == "pytorch" else "CPU ONNX")
     if voice["mode"] == "clone":

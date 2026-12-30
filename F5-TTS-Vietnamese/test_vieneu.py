@@ -1,6 +1,7 @@
 """Fast regression tests. No model downloads or GPU required."""
 
 from hashlib import sha256
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -10,10 +11,28 @@ import wave
 import batch_state as state
 import batch_vivoice as worker
 from chapter_split import LEGACY_SPLIT
-from run_vieneu import plan_story, validate_settings
+from run_vieneu import plan_story, use_bundled_models, validate_settings
 
 
 class VoiceTest(unittest.TestCase):
+    @patch.dict(os.environ, {"HF_HOME": "previous", "HF_HUB_OFFLINE": "0"})
+    def test_offline_package(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            use_bundled_models(root)
+            self.assertEqual(os.environ["HF_HOME"], "previous")
+            (root / "vieneu-cpu").mkdir()
+            with self.assertRaises(RuntimeError):
+                use_bundled_models(root)
+            cache = root / "vieneu-models"
+            cache.mkdir()
+            (cache / "manifest.json").write_text("{}", encoding="utf-8")
+            use_bundled_models(root)
+            for name in ("HF_HUB_CACHE", "TRANSFORMERS_CACHE", "HUGGINGFACE_HUB_CACHE"):
+                self.assertEqual(os.environ[name], str(cache / "hub"))
+            self.assertEqual(os.environ["HF_HUB_OFFLINE"], "1")
+            self.assertEqual(os.environ["TRANSFORMERS_OFFLINE"], "1")
+
     def test_signature(self):
         voice, key = state.voice_settings({"engine": "vieneu"})
         self.assertEqual(voice["preset"], "Hải Đăng")

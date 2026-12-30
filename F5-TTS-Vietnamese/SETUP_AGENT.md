@@ -1,6 +1,18 @@
 # Thiết lập F5-TTS Vietnamese và VieNeu-TTS v3 Turbo trên Windows
 
-## Cài từ bản ZIP trên GitHub
+## Chạy VieNeu offline trên Windows 10/11 x64
+
+1. Tải **F5-TTS-Vietnamese-Windows-Offline.zip** trong [GitHub Releases](https://github.com/QuangTruong2503/aistudio-tts-bot/releases). Chọn đúng tệp có chữ **Offline**. Các tệp Source code do GitHub tạo chỉ chứa mã nguồn.
+2. Giải nén toàn bộ vào đường dẫn ngắn có quyền ghi, ví dụ `C:\TTS`. Giữ nguyên hai thư mục `vieneu-cpu` và `vieneu-models` cạnh `Mo-F5-TTS.bat`. Nếu cập nhật bản cũ, đóng ứng dụng và giữ nguyên thư mục dữ liệu của bạn.
+3. Mở **Mo-F5-TTS.bat**. Chọn **VieNeu-TTS v3 Turbo** ở góc trên bên phải, chọn giọng và thử xuất **WAV** với tốc độ **1×**. Bạn có thể làm ngay trên CPU khi máy không kết nối mạng, không phải cài Python hoặc chạy `Cai-Dat.bat`.
+
+Gói Offline có Python 3.12 x64, SDK VieNeu 3.8.7, 25 giọng, trọng số CPU FP32/INT8 và GPU, bộ mã hóa MOSS, bộ lọc nhiễu và bộ nhận dạng đặc trưng giọng. Chế độ này chỉ dùng tệp đi kèm. Nếu báo thiếu mô hình, kiểm tra SHA-256 rồi giải nén lại toàn bộ ZIP. Nên dùng FP32 nếu chưa rõ CPU có VNNI hay không.
+
+- **GPU NVIDIA** dùng cùng thư mục mô hình. Nếu máy chưa có môi trường CUDA cho ứng dụng, chạy `Cai-Dat.bat` và chọn **2** khi có mạng để cài PyTorch và các thư viện. Không phải tải lại trọng số VieNeu. Để dùng bản CPU kèm sẵn sau khi cài GPU, chọn CPU trong mục thiết bị.
+- **Âm thanh** có thể tạo WAV, nhân bản từ WAV và lọc nhiễu ngay. M4A, thay đổi tốc độ khi xuất tệp và một số định dạng giọng mẫu cần FFmpeg. Nghe trực tiếp cần FFplay. Khi thiếu FFplay, dùng **Tạo và nghe thử**. Nếu Windows báo thiếu DLL của Visual C++, cài Visual C++ Redistributable x64 của Microsoft.
+- **ViVoice** được cài riêng, cần tải mô hình nếu máy chưa có. Gói offline chỉ kèm trọng số VieNeu và codec tương ứng.
+
+## Cài từ bản ZIP gọn trên GitHub
 
 1. Tải gói **F5-TTS-Vietnamese-Windows.zip** trong [GitHub Releases](https://github.com/QuangTruong2503/aistudio-tts-bot/releases). Giải nén vào thư mục có quyền ghi. Nếu đang cập nhật, đóng ứng dụng rồi chép các tệp mới vào đúng thư mục có `Mo-F5-TTS.bat`. Giữ lại các thư mục môi trường, mô hình và âm thanh cũ.
 2. Chạy **Cai-Dat.bat** nếu cần cài mô hình. Chọn **1** cho VieNeu trên CPU, **2** cho VieNeu trên GPU NVIDIA hỗ trợ CUDA 12.8 hoặc **3** cho ViVoice. Có thể chạy lại để cài thêm mô hình. Nếu thiếu công cụ, cửa sổ cài đặt sẽ hiện lệnh WinGet cần dùng. Lần cài đầu cần Internet để tải thư viện và trọng số.
@@ -64,9 +76,9 @@ Prompt có thể gửi kèm file này cho agent trên máy mới:
 
 ## VieNeu-TTS v3 Turbo
 
-Mở `Mo-F5-TTS.bat` và chọn **VieNeu-TTS v3 Turbo** ở góc trên bên phải. Ứng dụng tìm môi trường `.venv-vieneu` trong thư mục này trước, sau đó dùng `..\vieneu-tts\.venv` nếu đã có ở dự án cha. Không cần cài lại khi danh sách giọng đã hiện và nghe thử được.
+Mở `Mo-F5-TTS.bat` và chọn **VieNeu-TTS v3 Turbo** ở góc trên bên phải. Với bản gọn, ứng dụng tìm môi trường `.venv-vieneu` trong thư mục này trước, sau đó dùng `..\vieneu-tts\.venv` nếu đã có ở dự án cha. Không cần cài lại khi danh sách giọng đã hiện và nghe thử được.
 
-### Cài trên máy mới
+### Cài trên máy mới với bản gọn
 
 Chạy **một** trong hai lệnh sau từ thư mục chứa `Mo-F5-TTS.bat`. Bộ cài tạo môi trường Python 3.12 riêng cho VieNeu và thử xuất `output\setup-check\vieneu.wav`. Lần đầu cần mạng để tải mô hình và codec từ Hugging Face. Khi đổi thiết bị hoặc chọn INT8 lần đầu, có thể phải tải thêm trọng số.
 
@@ -102,3 +114,7 @@ Xem [thẻ mô hình](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), [S
 ### Kiểm tra
 
 Chạy `python -m unittest -v test_vieneu` bằng Python 3.12 để kiểm tra cấu hình, chia lời thoại và tiếp tục lượt dở. Chạy `powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File .\test_ui.ps1` để thử giao diện với SDK, CPU và FFplay. Bài kiểm tra dùng thư mục tạm riêng trong `output` và thiết bị phát giả lập.
+
+### Đóng gói lại từ mã nguồn
+
+Trong thư mục mã nguồn của nhánh `f5-tts-windows`, chạy `python package_offline.py .\output\release` bằng Python 3.12 x64 đã có `requests`, `huggingface_hub==0.36.2` và lệnh `uv`. Quá trình dựng gói cần Internet. Script kiểm tra các tệp theo phiên bản đã chọn, tạo ZIP và tệp SHA-256. Chỉ những tệp mô hình được liệt kê trong script mới được đưa vào ZIP.

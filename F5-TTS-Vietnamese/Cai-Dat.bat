@@ -19,6 +19,11 @@ if errorlevel 2 goto cuda
 if not errorlevel 1 exit /b 1
 
 :cpu
+if exist "%~dp0vieneu-cpu\python.exe" (
+    echo VieNeu CPU da co san. Mo Mo-F5-TTS.bat de dung offline.
+    set "result=0"
+    goto finish
+)
 set "setup=setup-vieneu.ps1"
 set "options="
 goto install

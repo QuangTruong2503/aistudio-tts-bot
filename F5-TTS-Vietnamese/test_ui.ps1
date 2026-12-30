@@ -39,23 +39,18 @@ try {
     $saveProfile.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $profile = $script:profiles['Thử nghiệm']
     Assert-Ui ($profile.temperature -eq 0.85 -and $profile.dialogue -and !$profile.reference_path) 'Profile'
-    $voiceMode.SelectedValue = 'clone'
-    $cloneBox.Text = if ([IO.File]::Exists($defaultReferencePath)) {
-        $defaultReferencePath
-    } else {
-        Join-Path $PSScriptRoot 'output\setup-check\vieneu.wav'
-    }
-    $clone = Read-Voice
-    Assert-Ui ($clone.denoise -and !$clone.reference_text -and !$clone.preset) 'Clone without transcript'
     Apply-Voice $original
     Assert-Ui ((Read-Voice).reference_text -eq $defaultReferenceText -and $f5Panel.IsVisible) 'Old F5 profile'
     Apply-Voice $profile
     Assert-Ui ($presetBox.IsVisible -and $presetBox.SelectedValue -eq 'Mai Anh') 'Restore preset'
     $previewWords.Text = 'Đây là bản nghe thử trực tiếp.'
-    $env:SDL_AUDIODRIVER = 'dummy'
-    Start-Preview $true
-    Wait-ForWorker
-    Assert-Ui ($script:previewResult.event -eq 'streamed') 'Streaming'
+    if (Get-Command ffplay.exe -ErrorAction SilentlyContinue) {
+        $env:SDL_AUDIODRIVER = 'dummy'
+        Start-Preview $true
+        Wait-ForWorker
+        Assert-Ui ($script:previewResult.event -eq 'streamed') 'Streaming'
+    }
+    if (!$hasFFmpeg) { Assert-Ui ($outputFormat.SelectedValue -eq 'wav') 'Offline WAV default' }
     $storyDir = Join-Path $testDir 'stories'
     [void][IO.Directory]::CreateDirectory($storyDir)
     [IO.File]::WriteAllText((Join-Path $storyDir 'Chương 1.txt'), 'Đây là bản kiểm tra tiếng Việt.')
@@ -74,6 +69,11 @@ try {
     Start-Scan
     Wait-ForWorker
     Assert-Ui ($queueData.Rows[0]['Asset'] -eq 'current') $queueData.Rows[0]['Detail']
+    $voiceMode.SelectedValue = 'clone'
+    $cloneBox.Text = $queueData.Rows[0]['Target']
+    $clone = Read-Voice
+    Assert-Ui ($clone.denoise -and !$clone.reference_text -and !$clone.preset) 'Clone without transcript'
+    Apply-Voice $profile
     Save-Preferences
     $saved = [IO.File]::ReadAllText($preferencesPath) | ConvertFrom-Json
     Assert-Ui ($saved.engine -eq 'vieneu' -and $saved.vieneu.preset -eq 'Mai Anh') 'Preferences'
