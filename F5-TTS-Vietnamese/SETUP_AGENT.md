@@ -1,4 +1,14 @@
-# Thiết lập F5-TTS Vietnamese trên máy Windows mới
+# Thiết lập F5-TTS Vietnamese và VieNeu-TTS v3 Turbo trên Windows
+
+## Cài từ bản ZIP trên GitHub
+
+1. Tải gói **F5-TTS-Vietnamese-Windows.zip** trong [GitHub Releases](https://github.com/QuangTruong2503/aistudio-tts-bot/releases). Giải nén vào thư mục có quyền ghi. Nếu đang cập nhật, đóng ứng dụng rồi chép các tệp mới vào đúng thư mục có `Mo-F5-TTS.bat`. Giữ lại các thư mục môi trường, mô hình và âm thanh cũ.
+2. Chạy **Cai-Dat.bat** nếu cần cài mô hình. Chọn **1** cho VieNeu trên CPU, **2** cho VieNeu trên GPU NVIDIA hỗ trợ CUDA 12.8 hoặc **3** cho ViVoice. Có thể chạy lại để cài thêm mô hình. Nếu thiếu công cụ, cửa sổ cài đặt sẽ hiện lệnh WinGet cần dùng. Lần cài đầu cần Internet để tải thư viện và trọng số.
+3. Mở **Mo-F5-TTS.bat**. Nếu chỉ cài VieNeu, ứng dụng tự chọn VieNeu. Nếu có cả hai, lần đầu ứng dụng chọn ViVoice. Đổi mô hình ở góc trên bên phải. Xem [cách dùng VieNeu](#dùng-giọng-đọc) bên dưới.
+
+Nếu Windows chặn tập lệnh tải từ mạng, hãy kiểm tra nguồn và mã SHA-256 trong bản phát hành. Sau khi xác nhận gói tin cậy, mở Properties của tệp ZIP, chọn Unblock nếu có rồi giải nén lại.
+
+## Cài thủ công
 
 > Dành cho agent. Thực hiện các lệnh bên dưới trên máy người dùng. Sau khi script chạy xong, xác nhận tệp `output\setup-check\sample.wav` có âm thanh, ghi lại thiết bị đã dùng (`cuda` hoặc `cpu`) và chỉ cho người dùng cách mở ứng dụng. Nếu gặp lỗi, xử lý nguyên nhân rồi chạy lại bước thiết lập.
 
@@ -51,3 +61,44 @@ Mở chương trình trên phiên Windows có giao diện. Chọn thư mục ch�
 Prompt có thể gửi kèm file này cho agent trên máy mới:
 
 > Đọc `SETUP_AGENT.md`, chạy các bước thiết lập F5-TTS Vietnamese trên máy này và xác nhận bản thử WAV được tạo thành công. Báo lại thiết bị đã dùng và đường dẫn mở ứng dụng.
+
+## VieNeu-TTS v3 Turbo
+
+Mở `Mo-F5-TTS.bat` và chọn **VieNeu-TTS v3 Turbo** ở góc trên bên phải. Ứng dụng tìm môi trường `.venv-vieneu` trong thư mục này trước, sau đó dùng `..\vieneu-tts\.venv` nếu đã có ở dự án cha. Không cần cài lại khi danh sách giọng đã hiện và nghe thử được.
+
+### Cài trên máy mới
+
+Chạy **một** trong hai lệnh sau từ thư mục chứa `Mo-F5-TTS.bat`. Bộ cài tạo môi trường Python 3.12 riêng cho VieNeu và thử xuất `output\setup-check\vieneu.wav`. Lần đầu cần mạng để tải mô hình và codec từ Hugging Face. Khi đổi thiết bị hoặc chọn INT8 lần đầu, có thể phải tải thêm trọng số.
+
+```powershell
+# CPU với ONNX
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup-vieneu.ps1
+
+# GPU NVIDIA, trình điều khiển tương thích CUDA 12.8
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\setup-vieneu.ps1 -Cuda
+```
+
+Mở lại ứng dụng sau khi cài. Khi chọn **Tự động**, SDK ưu tiên CUDA nếu PyTorch nhìn thấy GPU, nếu không sẽ dùng CPU. Chọn CPU FP32 để ưu tiên chất lượng hoặc CPU INT8 nếu bộ xử lý hỗ trợ VNNI. Nếu thiếu bộ nhớ GPU, giảm **Lô GPU** từ 4 xuống 1 hoặc chuyển sang CPU. Một lượt chỉ nạp mô hình một lần. Mỗi lần nghe thử khởi động một tiến trình riêng.
+
+### Dùng giọng đọc
+
+- **Giọng có sẵn** lấy tên, vùng và phong cách từ bộ giọng của SDK 3.8.7. Bản này có 25 giọng, mặc định là Hải Đăng. Chọn giọng để thay đổi phong cách vì v3 Turbo bỏ qua tham số `style`.
+- **Nhân bản từ tệp mẫu** dùng đoạn thu rõ 3–8 giây của một người mà bạn được phép sử dụng. Có thể bật lọc nhiễu, không cần chép lời. **Lưu WAV đã lọc** xuất riêng bản sạch 44,1 kHz. **Lưu hồ sơ** ghi cấu hình và đường dẫn tệp, nên giữ tệp mẫu tại vị trí đó. Ứng dụng mã hóa giọng một lần cho cả lượt.
+- **Hội thoại nhiều giọng** nhận tên giọng có sẵn ở đầu mỗi dòng, theo sau là dấu hai chấm. Dòng không có tên khớp sẽ được đọc nguyên văn bằng giọng đang chọn. Có thể trộn tiếng Việt và tiếng Anh. Các thẻ biểu cảm vẫn đang thử nghiệm.
+
+```text
+Buổi sáng, hai người gặp nhau bên cửa sổ.
+Mai Anh: [cười] Good morning! Hôm nay bạn có kế hoạch gì không?
+Hải Đăng: [hắng giọng] Mình sẽ đi thư viện.
+Mai Anh: [thở dài] Tiếc quá, mình lại phải đi làm.
+```
+
+- **Thiết bị và tùy chỉnh VieNeu** cho phép chỉnh nhiệt độ, Top K, Top P, mức chống lặp, số phần xử lý cùng lúc trên GPU và từ điển phát âm. Nên thử với nhiệt độ 0,8 trước. Nếu cần, ghi mỗi từ và phiên âm IPA trên một dòng, ví dụ `chánh = tʃˈeɜɲ`.
+- **Nghe thử** đọc tối đa hai phần đầu của văn bản nhập hoặc chương đang chọn. **Nghe trực tiếp** phát theo luồng qua FFplay và dừng bằng nút **Dừng**. **Tạo và nghe thử** tạo xong WAV rồi phát bằng trình nghe của Windows.
+- **Tạo âm thanh** lưu WAV PCM 16-bit mono 48 kHz hoặc M4A AAC 48 kbps. Tốc độ khác 1× được xử lý bằng FFmpeg. Khoảng nghỉ áp dụng giữa dòng và giữa các phần dài do ứng dụng chia. SDK tự xử lý ngắt câu bên trong mỗi phần. Khi chuyển giọng hoặc mô hình, chọn **Chọn tệp cũ** rồi bật **Ghi đè** nếu muốn thay bản đã có. Bạn cũng có thể chọn thư mục lưu khác để giữ cả hai.
+
+Xem [thẻ mô hình](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo), [SDK 3.8.7](https://pypi.org/project/vieneu/3.8.7/) và [hướng dẫn thiết bị](https://docs.vieneu.io/docs/sdk/standard-mode). Tích hợp này phục vụ đọc văn bản cục bộ. Huấn luyện LoRA và máy chủ API là các công cụ riêng của dự án VieNeu.
+
+### Kiểm tra
+
+Chạy `python -m unittest -v test_vieneu` bằng Python 3.12 để kiểm tra cấu hình, chia lời thoại và tiếp tục lượt dở. Chạy `powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File .\test_ui.ps1` để thử giao diện với SDK, CPU và FFplay. Bài kiểm tra dùng thư mục tạm riêng trong `output` và thiết bị phát giả lập.

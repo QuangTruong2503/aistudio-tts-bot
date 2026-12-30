@@ -1,7 +1,7 @@
-"""Local catalog and durable batch state for the Windows ViVoice app."""
+"""Local catalog and durable batch state for the Windows TTS app."""
 
 from contextlib import contextmanager
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
@@ -52,13 +52,29 @@ def stamp(path):
     return [info.st_size, info.st_mtime_ns, info.st_ino]
 
 
+def audio_digest(reference):
+    if not reference.is_file() or not reference.stat().st_size:
+        raise ValueError("Hãy chọn tệp giọng mẫu có nội dung.")
+    with reference.open("rb") as audio:
+        return file_digest(audio, "sha256").hexdigest()
+
+
 def voice_settings(settings):
+    if settings.get("engine") == "vieneu":
+        from run_vieneu import MODEL, SDK_VERSION, validate_settings
+
+        voice = validate_settings(settings)
+        signature = dict(voice, model=MODEL, sdk=SDK_VERSION)
+        if voice["mode"] == "clone":
+            signature["audio"] = audio_digest(Path(signature.pop("reference_path")))
+        return voice, sha256(encode(signature).encode("utf-8")).hexdigest()
+    if "engine" in settings:
+        raise ValueError("Không nhận ra mô hình giọng đọc.")
     voice = DEFAULT_VOICE | settings
     if voice["splitting"] not in (LEGACY_SPLIT, BALANCED_SPLIT):
         raise ValueError("Không nhận ra cách chia đoạn của lượt chạy này.")
     reference = Path(voice["reference_path"])
-    if not reference.is_file() or not reference.stat().st_size:
-        raise ValueError("Hãy chọn tệp giọng mẫu có nội dung.")
+    digest = audio_digest(reference)
     voice["reference_text"] = unicodedata.normalize("NFC", " ".join(voice["reference_text"].split())).lower()
     if not voice["reference_text"]:
         raise ValueError("Hãy nhập lời nói trong tệp giọng mẫu.")
@@ -67,14 +83,10 @@ def voice_settings(settings):
         if not low <= voice[field] <= high:
             raise ValueError("Tốc độ phải từ 0,30 đến 2,00. Khoảng nghỉ phải từ 0 đến 10 giây.")
 
-    digest = sha256()
-    with reference.open("rb") as audio:
-        for block in iter(lambda: audio.read(1024 * 1024), b""):
-            digest.update(block)
     signature = {key: value for key, value in voice.items() if key != "reference_path"}
     if voice["splitting"] == LEGACY_SPLIT:
         del signature["splitting"]
-    signature["audio"] = digest.hexdigest()
+    signature["audio"] = digest
     # A locally replaced model or vocabulary also makes earlier outputs stale.
     model = ROOT / "F5-TTS-Vietnamese-ViVoice"
     signature["engine"] = [stamp(model / name) for name in ("model_last.pt", "vocab.txt")]
@@ -228,7 +240,7 @@ def publish(db, directory, job, stage, voice, voice_key, source_key, overwrite, 
         os.fsync(audio.fileno())
     metadata = {
         "stamp": stamp(stage), "voice_key": voice_key, "source_key": source_key,
-        "voice": {name: voice[name] for name in ("reference_path", "speed", "paragraph_pause", "chunk_pause", "splitting")},
+        "voice": {k: v for k, v in voice.items() if k not in ("reference_text", "pronunciation")},
         "output_format": output_format,
         "seconds": duration(stage) if seconds is None else seconds,
     }

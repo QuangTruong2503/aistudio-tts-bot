@@ -1,4 +1,4 @@
-"""Run ViVoice jobs from the Windows app and report progress as JSON lines."""
+"""Run local TTS jobs from the Windows app and report progress as JSON lines."""
 
 from base64 import b64decode
 from contextlib import closing, redirect_stdout, suppress
@@ -18,6 +18,18 @@ def report(event, **details):
     print(json.dumps({"event": event, **details}), file=sys.__stdout__, flush=True)
 
 
+def load_renderer(voice, *, stream=False):
+    if voice.get("engine") == "vieneu":
+        from run_vieneu import prepare_renderer
+
+        report("loading", model="VieNeu-TTS v3 Turbo")
+        return prepare_renderer(voice, report, convert_audio, stream=stream)
+    report("loading", model="ViVoice")
+    from run_vivoice import prepare_renderer
+
+    return prepare_renderer(**voice)
+
+
 def preview(request):
     voice, _ = state.voice_settings(request.get("voice", {}))
     text = request.get("text", "").strip()
@@ -25,14 +37,15 @@ def preview(request):
         text, _ = state.read_source(Path(request["source"]))
     if not text.strip():
         raise ValueError("Hãy nhập lời nghe thử hoặc chọn một chương.")
-    from run_vivoice import prepare_renderer
-
+    stream = request.get("stream") is True and voice.get("engine") == "vieneu"
     cancelled = Path(request["cancel"]).exists
     target = Path(request["target"])
-    report("loading")
-    render, plan = prepare_renderer(**voice)
+    render, plan = load_renderer(voice, stream=stream)
     if not cancelled() and render(plan(text)[:2], target, lambda *_: None, cancelled=cancelled):
-        report("preview", target=str(target), seconds=state.duration(target))
+        if stream:
+            report("streamed")
+        else:
+            report("preview", target=str(target), seconds=state.duration(target))
 
 
 def convert_audio(source, target, options, cancelled, error_message):
@@ -79,6 +92,27 @@ def decode_sample(request):
     cancelled = Path(request["cancel"]).exists
     if convert_audio(request["source"], target, ["-c:a", "pcm_s16le", "-f", "wav"], cancelled, "Không mở được tệp giọng mẫu."):
         report("preview", target=str(target), seconds=state.duration(target))
+
+
+def clean_sample(request):
+    from run_vieneu import load_model, reference_wav, validate_settings
+
+    target = Path(request["target"])
+    if target.resolve() == Path(request["source"]).resolve() or target.suffix.lower() != ".wav":
+        raise ValueError("Chọn một tệp WAV khác tệp mẫu.")
+    cancelled = Path(request["cancel"]).exists
+    report("loading", model="VieNeu-TTS v3 Turbo")
+    tts = load_model(validate_settings(request["voice"]))
+    with reference_wav(request["source"]) as wav, tempfile.TemporaryDirectory(dir=target.parent) as folder:
+        if cancelled():
+            return
+        clean = Path(folder) / "clean.wav"
+        tts.denoise(wav, out_path=str(clean))
+        if not state.duration(clean):
+            raise ValueError("Không nhận được âm thanh sau khi lọc nhiễu.")
+        if not cancelled():
+            clean.replace(target)
+            report("cleaned", target=str(target))
 
 
 def process_batch(db, directory, identifier, request, voice, voice_key, overwrite, output_format):
@@ -139,17 +173,12 @@ def process_batch(db, directory, identifier, request, voice, voice_key, overwrit
             continue
 
         if render is None:
-            from run_vivoice import prepare_renderer
-
-            report("loading")
-            render, plan = prepare_renderer(**voice)
+            render, plan = load_renderer(voice)
             if state.voice_settings(voice)[1] != voice_key:
                 raise ValueError("Giọng mẫu hoặc mô hình đã thay đổi khi đang nạp. Hãy bắt đầu một lượt mới.")
         pause_if_requested()
         if cancelled():
             break
-        jobs = plan(text)
-
         stage.parent.mkdir(exist_ok=True)
         tick = monotonic()
 
@@ -163,9 +192,10 @@ def process_batch(db, directory, identifier, request, voice, voice_key, overwrit
             pause_if_requested()
             tick = monotonic()
 
-        report("progress", **details, chunk=0, total=len(jobs), seconds=0)
         try:
             try:
+                jobs = plan(text)
+                report("progress", **details, chunk=0, total=len(jobs), seconds=0)
                 saved = render(jobs, wav_stage, progress, cancelled=cancelled)
                 seconds = None
                 if saved and output_format == "m4a" and not cancelled():
@@ -223,6 +253,9 @@ def run(request):
     if mode == "decode-sample":
         decode_sample(request)
         return
+    if mode == "clean":
+        clean_sample(request)
+        return
 
     directory = Path(request["output"])
     directory.mkdir(parents=True, exist_ok=True)
@@ -239,7 +272,8 @@ def run(request):
             if not saved:
                 raise ValueError("Không tìm thấy lượt chạy đã lưu.")
             saved_voice = json.loads(saved["voice"])
-            saved_voice.setdefault("splitting", LEGACY_SPLIT)
+            if "engine" not in saved_voice:
+                saved_voice.setdefault("splitting", LEGACY_SPLIT)
             voice, key = state.voice_settings(saved_voice)
             if key != saved["voice_key"]:
                 raise ValueError("Tệp giọng mẫu hoặc mô hình đã đổi. Hãy khôi phục bản cũ để tiếp tục, hoặc tạo lượt mới.")

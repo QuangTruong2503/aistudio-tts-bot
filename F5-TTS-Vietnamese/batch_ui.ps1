@@ -1,7 +1,14 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$NoShow)
+
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
 
 $python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$vieNeuPython = Join-Path $PSScriptRoot '.venv-vieneu\Scripts\python.exe'
+if (![IO.File]::Exists($vieNeuPython)) {
+    $vieNeuPython = Join-Path $PSScriptRoot '..\vieneu-tts\.venv\Scripts\python.exe'
+}
+$vieNeuAssets = Join-Path (Split-Path (Split-Path $vieNeuPython)) 'Lib\site-packages\vieneu\assets\voices_v3_turbo.json'
 $workerScript = Join-Path $PSScriptRoot 'batch_vivoice.py'
 $defaultReferencePath = Join-Path $PSScriptRoot 'F5-TTS-Vietnamese\ref.wav'
 $defaultReferenceText = 'cả hai bên hãy cố gắng hiểu cho nhau'
@@ -23,6 +30,9 @@ $controls = @(
     'Workspace', 'WorkScroll', 'SettingsColumn', 'ContentGap', 'QueueColumn', 'FoldersCard', 'VoiceCard', 'QueueCard',
     'ChooseInput', 'ChooseOutput', 'ChooseReference', 'InputBox', 'OutputBox', 'OutputFormat', 'OverwriteBox', 'OverwriteHint',
     'ReferenceBox', 'ReferenceWords', 'SpeedBox', 'ParagraphPauseBox', 'ChunkPauseBox',
+    'EngineBox', 'EngineInfo', 'WavOption', 'F5Panel', 'VieNeuPanel', 'VieNeuWarning', 'VoiceMode', 'PresetBox',
+    'ClonePanel', 'ChooseClone', 'CloneBox', 'CleanSample', 'DenoiseBox', 'DialogueBox', 'DialogueHint', 'StreamPreview',
+    'BackendBox', 'TemperatureBox', 'TopKBox', 'TopPBox', 'PenaltyBox', 'BatchSizeBox', 'PronunciationBox',
     'VoiceProfile', 'SaveProfile', 'PreviewProfile', 'PreviewWords', 'Preview',
     'Queue', 'QueueCount', 'QueueEmpty', 'QueueFilter', 'SearchBox', 'PlanSummary',
     'SelectVisible', 'ClearSelection', 'SelectOld', 'RetryErrors', 'Preflight',
@@ -39,6 +49,23 @@ $referenceWords.Text = $defaultReferenceText
 $speedBox.Text = (1.0).ToString('0.00')
 $paragraphPauseBox.Text = (0.24).ToString('0.00')
 $chunkPauseBox.Text = (0.10).ToString('0.00')
+
+# Load the SDK's bundled catalog without initializing PyTorch or downloading weights.
+try {
+    $catalog = [IO.File]::ReadAllText($vieNeuAssets) | ConvertFrom-Json
+    foreach ($entry in ($catalog.presets.PSObject.Properties | Sort-Object { if ($_.Value.featured) { $_.Value.featured } else { 999 } }, Name)) {
+        $item = [Windows.Controls.ComboBoxItem]::new()
+        $item.Tag = $entry.Name
+        $description = $entry.Value.description -replace 'Phong cách |Giọng đọc ', ''
+        $item.Content = "$($entry.Name) · $description"
+        [void]$presetBox.Items.Add($item)
+    }
+    $presetBox.SelectedValue = $catalog.default_voice
+    if ($presetBox.SelectedIndex -lt 0) { $presetBox.SelectedIndex = 0 }
+} catch {
+    $vieNeuWarning.Text = 'Chưa tìm thấy SDK VieNeu. Chạy setup-vieneu.ps1 rồi mở lại ứng dụng.'
+    $vieNeuWarning.Visibility = 'Visible'
+}
 
 $queueData = [Data.DataTable]::new()
 [void]$queueData.Columns.Add('Checked', [bool])
@@ -132,7 +159,7 @@ $window.Add_PreviewKeyDown({
     }
 })
 $navFolders.Add_Click({ Show-Section $foldersCard $inputBox })
-$navVoice.Add_Click({ Show-Section $voiceCard $referenceWords })
+$navVoice.Add_Click({ Show-Section $voiceCard $voiceProfile })
 $navQueue.Add_Click({ Show-Section $queueCard $queue })
 
 $window.Add_SourceInitialized({
@@ -192,12 +219,12 @@ function Select-Folder($description, $previousPath) {
     }
 }
 
-function Select-ReferenceFile {
+function Select-ReferenceFile($previous = $referenceBox.Text) {
     $picker = New-Object Microsoft.Win32.OpenFileDialog -Property @{
         Title = 'Chọn tệp giọng mẫu'
         Filter = 'Tệp âm thanh (*.wav;*.mp3;*.flac;*.m4a;*.ogg)|*.wav;*.mp3;*.flac;*.m4a;*.ogg'
         CheckFileExists = $true
-        InitialDirectory = [IO.Path]::GetDirectoryName($referenceBox.Text)
+        InitialDirectory = if ($previous) { [IO.Path]::GetDirectoryName($previous) } else { $PSScriptRoot }
     }
     if ($picker.ShowDialog($window)) {
         return $picker.FileName
@@ -212,11 +239,20 @@ function Get-OutputFormat {
     return [string]$outputFormat.SelectedItem.Tag
 }
 
+function Get-VoiceLabel($voice) {
+    if ($voice.engine -eq 'vieneu') {
+        $label = if ($voice.mode -eq 'clone') { [IO.Path]::GetFileName($voice.reference_path) } else { $voice.preset }
+        if ($voice.dialogue) { $label += ' · Hội thoại' }
+        return "VieNeu · $label"
+    }
+    return "ViVoice · $([IO.Path]::GetFileName($voice.reference_path))"
+}
+
 function Set-Resume($resume) {
     $script:resume = $resume
     $resumePanel.Visibility = if ($resume) { 'Visible' } else { 'Collapsed' }
     if ($resume) {
-        $name = [IO.Path]::GetFileName($resume.voice.reference_path)
+        $name = Get-VoiceLabel $resume.voice
         $format = if ($resume.output_format -eq 'm4a') { 'M4A' } else { 'WAV' }
         $resumeHint.Text = "$($resume.pending) tệp dang dở · $format · $name · $($resume.voice.speed)×"
     }
@@ -250,7 +286,7 @@ function Update-Buttons {
     $idle = !$script:worker
     $working = !$idle -and $script:mode -ne 'inspect'
     $pathsApplied = Test-FolderEditsApplied
-    foreach ($control in $chooseInput, $chooseOutput, $chooseReference, $speedBox, $paragraphPauseBox, $chunkPauseBox, $outputFormat, $overwriteBox, $voiceProfile, $saveProfile) {
+    foreach ($control in $chooseInput, $chooseOutput, $chooseReference, $speedBox, $paragraphPauseBox, $chunkPauseBox, $outputFormat, $overwriteBox, $voiceProfile, $saveProfile, $engineBox, $vieNeuPanel) {
         $control.IsEnabled = !$working
     }
     $queue.Tag = !$working
@@ -267,9 +303,11 @@ function Update-Buttons {
     $clearSelection.IsEnabled = !$working -and $anyChecked
     $selectOld.IsEnabled = !$working -and $queueData.Select("Asset = 'old'").Length -gt 0
     $preview.IsEnabled = $idle -and $pathsApplied
+    $streamPreview.IsEnabled = $preview.IsEnabled
+    $cleanSample.IsEnabled = $idle -and [IO.File]::Exists($cloneBox.Text)
     $previewProfile.IsEnabled = $script:playingProfile -or ($idle -and $script:profiles.ContainsKey($voiceProfile.Text.Trim()))
     $previewProfile.Content = if ($script:playingProfile) { 'Dừng nghe' } else { 'Nghe thử hồ sơ' }
-    $previewProfile.ToolTip = if ($script:playingProfile) { 'Dừng phát tệp giọng mẫu.' } else { 'Phát tệp giọng mẫu trong hồ sơ đã lưu.' }
+    $previewProfile.ToolTip = if ($script:playingProfile) { 'Dừng phát.' } else { 'Nghe giọng của hồ sơ đã lưu.' }
     $stop.IsEnabled = $working -and ![IO.File]::Exists($script:cancelPath)
     $pauseBatch.IsEnabled = $stop.IsEnabled -and $script:mode -in 'start', 'resume'
     $openOutput.IsEnabled = $pathsApplied -and [IO.Directory]::Exists($script:outputFolder)
@@ -289,6 +327,8 @@ function Save-Preferences {
         input = $script:inputFolder; output = $script:outputFolder; customOutput = $script:customOutput
         outputFormat = (Get-OutputFormat)
         profile = $voiceProfile.Text; profiles = $script:profiles
+        engine = $engineBox.SelectedValue
+        vieneu = Get-VieNeuFields
         fields = @{
             reference_path = $referenceBox.Text; reference_text = $referenceWords.Text
             speed = $speedBox.Text; paragraph_pause = $paragraphPauseBox.Text; chunk_pause = $chunkPauseBox.Text
@@ -442,9 +482,53 @@ function Set-Selection($rows, [bool]$checked, [bool]$clear = $false) {
     Update-Buttons
 }
 
+function Update-VoicePanel {
+    $turbo = $engineBox.SelectedItem.Tag -eq 'vieneu'
+    $engineInfo.Text = if ($turbo) { 'VieNeu-TTS v3 Turbo · 48 kHz' } else { 'ViVoice · 24 kHz' }
+    $wavOption.Content = if ($turbo) { 'WAV · PCM 48 kHz' } else { 'WAV · PCM 24 kHz' }
+    $f5Panel.Visibility = if ($turbo) { 'Collapsed' } else { 'Visible' }
+    $vieNeuPanel.Visibility = if ($turbo) { 'Visible' } else { 'Collapsed' }
+    $streamPreview.Visibility = $vieNeuPanel.Visibility
+    $clonePanel.Visibility = if ($voiceMode.SelectedItem.Tag -eq 'clone') { 'Visible' } else { 'Collapsed' }
+    $presetBox.Visibility = if ($voiceMode.SelectedItem.Tag -eq 'preset') { 'Visible' } else { 'Collapsed' }
+    $dialogueHint.Visibility = if ($dialogueBox.IsChecked) { 'Visible' } else { 'Collapsed' }
+    if (!$script:restoring) { Schedule-Scan }
+}
+
+function Get-VieNeuFields {
+    return @{
+        engine = 'vieneu'; backend = $backendBox.SelectedValue; mode = $voiceMode.SelectedValue
+        preset = $presetBox.SelectedValue; reference_path = $cloneBox.Text; denoise = [bool]$denoiseBox.IsChecked
+        temperature = $temperatureBox.Text; top_k = $topKBox.Text; top_p = $topPBox.Text
+        repetition_penalty = $penaltyBox.Text; batch_size = $batchSizeBox.Text
+        dialogue = [bool]$dialogueBox.IsChecked; pronunciation = $pronunciationBox.Text
+    }
+}
+
+function Set-VieNeuFields($voice) {
+    $voiceMode.SelectedValue = $voice.mode
+    $backendBox.SelectedValue = $voice.backend
+    if ($voice.preset) { $presetBox.SelectedValue = $voice.preset }
+    if ($null -ne $voice.reference_path) { $cloneBox.Text = $voice.reference_path }
+    if ($null -ne $voice.denoise) { $denoiseBox.IsChecked = $voice.denoise }
+    $dialogueBox.IsChecked = [bool]$voice.dialogue
+    $temperatureBox.Text = [string]$voice.temperature
+    $topKBox.Text = [string]$voice.top_k
+    $topPBox.Text = [string]$voice.top_p
+    $penaltyBox.Text = [string]$voice.repetition_penalty
+    $batchSizeBox.Text = [string]$voice.batch_size
+    $pronunciationBox.Text = [string]$voice.pronunciation
+}
+
 function Apply-Voice($voice) {
-    $referenceBox.Text = $voice.reference_path
-    $referenceWords.Text = $voice.reference_text
+    if ($voice.engine -eq 'vieneu') {
+        $engineBox.SelectedValue = 'vieneu'
+        Set-VieNeuFields $voice
+    } else {
+        $engineBox.SelectedValue = 'f5'
+        $referenceBox.Text = $voice.reference_path
+        $referenceWords.Text = $voice.reference_text
+    }
     $speedBox.Text = [string]$voice.speed
     $paragraphPauseBox.Text = [string]$voice.paragraph_pause
     $chunkPauseBox.Text = [string]$voice.chunk_pause
@@ -457,6 +541,25 @@ function Read-Voice {
         @{ field = 'paragraph_pause'; box = $paragraphPauseBox; min = 0; max = 10; name = 'Nghỉ giữa đoạn' },
         @{ field = 'chunk_pause'; box = $chunkPauseBox; min = 0; max = 10; name = 'Nghỉ khi chia đoạn' }
     )
+    if ($engineBox.SelectedValue -eq 'vieneu') {
+        if (!$presetBox.Items.Count) { throw $vieNeuWarning.Text }
+        $settings = Get-VieNeuFields
+        if ($settings.mode -eq 'clone') {
+            if (![IO.File]::Exists($settings.reference_path)) { throw 'Hãy chọn một tệp mẫu để nhân bản giọng.' }
+            $settings.Remove('preset')
+        } else {
+            if (!$settings.preset) { throw 'Chọn lại một giọng VieNeu có sẵn.' }
+            $settings.Remove('reference_path')
+            $settings.Remove('denoise')
+        }
+        $ranges += @(
+            @{ field = 'temperature'; box = $temperatureBox; min = 0.1; max = 2; name = 'Nhiệt độ' },
+            @{ field = 'top_k'; box = $topKBox; min = 1; max = 512; name = 'Top K'; integer = $true },
+            @{ field = 'top_p'; box = $topPBox; min = 0.01; max = 1; name = 'Top P' },
+            @{ field = 'repetition_penalty'; box = $penaltyBox; min = 1; max = 3; name = 'Chống lặp' },
+            @{ field = 'batch_size'; box = $batchSizeBox; min = 1; max = 32; name = 'Lô GPU'; integer = $true }
+        )
+    }
     foreach ($item in $ranges) {
         $number = 0.0
         $text = $item.box.Text.Trim().Replace(',', '.')
@@ -464,6 +567,7 @@ function Read-Voice {
             [double]::IsNaN($number) -or $number -lt $item.min -or $number -gt $item.max) {
             throw "$($item.name) phải từ $($item.min) đến $($item.max)."
         }
+        if ($item.integer -and $number % 1 -ne 0) { throw "$($item.name) phải là số nguyên." }
         $settings[$item.field] = $number
     }
     return $settings
@@ -552,6 +656,23 @@ $chooseReference.Add_Click({
     }
     Schedule-Scan
 })
+$chooseClone.Add_Click({
+    $file = Select-ReferenceFile $cloneBox.Text
+    if ($file) {
+        $cloneBox.Text = $file
+        Update-Buttons
+        Schedule-Scan
+    }
+})
+$cleanSample.Add_Click({
+    $picker = New-Object Microsoft.Win32.SaveFileDialog -Property @{
+        Title = 'Lưu bản lọc nhiễu'; Filter = 'WAV (*.wav)|*.wav'
+        FileName = [IO.Path]::GetFileNameWithoutExtension($cloneBox.Text) + '-clean.wav'
+    }
+    if (!$picker.ShowDialog($window)) { return }
+    if ($picker.FileName -eq $cloneBox.Text) { Set-Status 'Hãy chọn tên khác để giữ bản gốc.' 'Warning'; return }
+    Launch-Worker 'clean' @{ source = $cloneBox.Text; target = $picker.FileName; voice = @{ engine = 'vieneu'; backend = $backendBox.SelectedValue } }
+})
 $saveProfile.Add_Click({
     $name = $voiceProfile.Text.Trim()
     if (!$name) {
@@ -560,7 +681,7 @@ $saveProfile.Add_Click({
         return
     }
     try { $voice = Read-Voice } catch { Set-Status $_.Exception.Message 'Danger'; return }
-    if (![IO.File]::Exists($voice.reference_path) -or !$voice.reference_text.Trim()) {
+    if ($voice.engine -ne 'vieneu' -and (![IO.File]::Exists($voice.reference_path) -or !$voice.reference_text.Trim())) {
         Set-Status 'Chọn tệp giọng mẫu và nhập lời mẫu trước khi lưu hồ sơ.' 'Warning'
         return
     }
@@ -586,7 +707,14 @@ $profileTextChanged = [EventHandler]{
 }
 $profileTextProperty.AddValueChanged($voiceProfile, $profileTextChanged)
 $window.Add_Closed({ $profileTextProperty.RemoveValueChanged($voiceProfile, $profileTextChanged) })
-foreach ($field in $referenceWords, $speedBox, $paragraphPauseBox, $chunkPauseBox) {
+foreach ($field in $engineBox, $voiceMode, $backendBox, $presetBox) {
+    $field.Add_SelectionChanged({ Update-VoicePanel })
+}
+foreach ($field in $dialogueBox, $denoiseBox) {
+    $field.Add_Checked({ Update-VoicePanel })
+    $field.Add_Unchecked({ Update-VoicePanel })
+}
+foreach ($field in $referenceWords, $speedBox, $paragraphPauseBox, $chunkPauseBox, $temperatureBox, $topKBox, $topPBox, $penaltyBox, $batchSizeBox, $pronunciationBox) {
     $field.Add_TextChanged({ if (!$script:restoring) { Schedule-Scan } })
 }
 $queueData.Add_ColumnChanged({
@@ -640,8 +768,20 @@ $player.Add_MediaFailed({
 })
 function Launch-Worker($mode, $request) {
     if ($script:worker) { return }
-    if (![IO.File]::Exists($python)) { Set-Status 'Không tìm thấy Python trong thư mục .venv.' 'Danger'; return }
+    $runtime = $python
+    if ($request.voice.engine -eq 'vieneu' -or ($mode -eq 'resume' -and $script:resume.voice.engine -eq 'vieneu')) {
+        $runtime = $vieNeuPython
+    }
+    if ($mode -in 'inspect', 'decode-sample' -and ![IO.File]::Exists($runtime)) {
+        $runtime = if ([IO.File]::Exists($python)) { $python } else { $vieNeuPython }
+    }
+    if (![IO.File]::Exists($runtime)) {
+        $setup = if ($runtime -eq $python) { 'setup.ps1' } else { 'setup-vieneu.ps1' }
+        Set-Status "Không tìm thấy Python. Chạy $setup rồi mở lại ứng dụng." 'Danger'
+        return
+    }
     $script:mode = $mode
+    $script:isProfilePreview = $request.profile -eq $true
     $script:failure = ''
     $script:previewResult = $null
     $script:workerVersion = $script:scanVersion
@@ -651,7 +791,7 @@ function Launch-Worker($mode, $request) {
     $request.cancel = $script:cancelPath
     $request.pause = $script:pausePath
     $info = New-Object Diagnostics.ProcessStartInfo -Property @{
-        FileName = $python
+        FileName = $runtime
         Arguments = '-B -u "' + $workerScript + '"'
         WorkingDirectory = $PSScriptRoot
         UseShellExecute = $false
@@ -715,8 +855,11 @@ function Apply-Snapshot($message) {
             $row['Detail'] = (@($file.issue, $file.error) | Where-Object { $_ }) -join "`n"
             $row['VoiceInfo'] = ''
             if ($file.voice) {
-                $name = [IO.Path]::GetFileName($file.voice.reference_path)
-                $row['VoiceInfo'] = "Mẫu đã dùng $name`nTốc độ $($file.voice.speed)× · Nghỉ giữa đoạn $($file.voice.paragraph_pause) giây · Nghỉ khi chia $($file.voice.chunk_pause) giây"
+                $name = Get-VoiceLabel $file.voice
+                $row['VoiceInfo'] = "$name`nTốc độ $($file.voice.speed)× · Nghỉ giữa đoạn $($file.voice.paragraph_pause) giây · Nghỉ khi chia $($file.voice.chunk_pause) giây"
+                if ($file.voice.engine -eq 'vieneu') {
+                    $row['VoiceInfo'] += "`n48 kHz · Nhiệt độ $($file.voice.temperature) · Top K $($file.voice.top_k) · Top P $($file.voice.top_p) · Chống lặp $($file.voice.repetition_penalty)"
+                }
             } elseif ($file.asset -eq 'unknown') {
                 $row['VoiceInfo'] = 'Tệp có sẵn chưa có thông tin cấu hình trong ứng dụng.'
             }
@@ -761,7 +904,7 @@ function Start-Selected {
         $row['State'] = 'pending'
         $row['Detail'] = ''
     }
-    Set-Status 'Đang khởi động F5-TTS…'
+    Set-Status 'Đang khởi động mô hình…'
     Launch-Worker 'start' @{
         output = $script:outputFolder; files = @($rows | ForEach-Object { $_['SourcePath'] })
         voice = $voice; overwrite = [bool]$overwriteBox.IsChecked; output_format = (Get-OutputFormat)
@@ -786,8 +929,16 @@ function Receive-Progress($message) {
             $progress.Value = $message.saved + $message.skipped + $message.error
         }
         'loading' {
-            if ($stop.IsEnabled) { Set-Status 'Đang nạp mô hình ViVoice…' }
+            if ($stop.IsEnabled) { Set-Status "Đang nạp mô hình $($message.model)…" }
         }
+        'ready' {
+            if ($engineBox.SelectedValue -eq 'vieneu' -and !$script:isProfilePreview) {
+                $engineInfo.Text = "VieNeu-TTS v3 Turbo · 48 kHz · $($message.device)"
+            }
+            if ($stop.IsEnabled) { Set-Status "Đang xử lý bằng $($message.device)…" }
+        }
+        'cleaned' { $script:previewResult = $message }
+        'streamed' { $script:previewResult = $message }
         'paused' {
             if ($message.paused -and $stop.IsEnabled) { Set-Status 'Đã tạm dừng. Bấm Tiếp tục để đọc phần còn lại.' }
         }
@@ -860,12 +1011,17 @@ function Complete-Worker {
     if ($script:closing) { $window.Close(); return }
     if ($mode -in 'preview', 'decode-sample' -and !$failed) {
         $decodedSample = $mode -eq 'decode-sample'
-        if ($script:previewResult) {
+        if ($script:previewResult.event -eq 'streamed') {
+            Set-Status 'Đã phát xong bản nghe trực tiếp.'
+        } elseif ($script:previewResult) {
             Set-Status $(if ($decodedSample) { 'Tệp giọng mẫu đã mở.' } else { 'Đã tạo bản nghe thử.' })
-            Play-Audio $script:previewResult.target $script:previewResult.seconds -SavedProfile:$decodedSample
+            Play-Audio $script:previewResult.target $script:previewResult.seconds -SavedProfile:($decodedSample -or $script:isProfilePreview)
         } else {
             Set-Status $(if ($decodedSample) { 'Đã dừng mở tệp giọng mẫu.' } else { 'Đã dừng tạo bản nghe thử.' })
         }
+    } elseif ($mode -eq 'clean' -and !$failed) {
+        if ($script:previewResult) { Set-Status "Đã lưu bản lọc nhiễu tại $($script:previewResult.target)" }
+        else { Set-Status 'Đã dừng lọc nhiễu.' }
     } elseif ($mode -in 'start', 'resume') {
         Schedule-Scan
     } elseif ($mode -eq 'inspect' -and $script:afterScan) {
@@ -879,6 +1035,7 @@ $preflight.Add_Click({ Start-Scan })
 $resumeBatch.Add_Click({
     if (!$script:resume) { return }
     $resume = $script:resume
+    Apply-Voice $resume.voice
     if ($resume.output_format -in 'wav', 'm4a') { $outputFormat.SelectedValue = $resume.output_format }
     Save-Preferences
     Close-Audio
@@ -891,7 +1048,7 @@ $retryErrors.Add_Click({
     Set-Selection $rows $true $true
     Start-Selected
 })
-$preview.Add_Click({
+function Start-Preview([bool]$live) {
     try { $voice = Read-Voice } catch { Set-Status $_.Exception.Message 'Danger'; return }
     $source = if ($queue.SelectedItem) { $queue.SelectedItem['SourcePath'] }
     if (!$previewWords.Text.Trim() -and !$source) {
@@ -900,12 +1057,20 @@ $preview.Add_Click({
     }
     Close-Audio
     Set-Status 'Đang tạo bản nghe thử…'
-    Launch-Worker 'preview' @{ text = $previewWords.Text; source = $source; target = $previewPath; voice = $voice }
-})
+    Launch-Worker 'preview' @{ text = $previewWords.Text; source = $source; target = $previewPath; voice = $voice; stream = $live }
+}
+$preview.Add_Click({ Start-Preview $false })
+$streamPreview.Add_Click({ Start-Preview $true })
 $previewProfile.Add_Click({
     if ($script:playingProfile) { Close-Audio; return }
     $name = $voiceProfile.Text.Trim()
     if (!$script:profiles.ContainsKey($name)) { return }
+    $profileVoice = $script:profiles[$name]
+    if ($profileVoice.engine -eq 'vieneu' -and $profileVoice.mode -eq 'preset') {
+        Close-Audio
+        Launch-Worker 'preview' @{ text = "Xin chào, đây là giọng $($profileVoice.preset)."; target = $previewPath; voice = $profileVoice; profile = $true }
+        return
+    }
     $path = $script:profiles[$name].reference_path
     if (![IO.File]::Exists($path)) {
         Set-Status "Không tìm thấy tệp giọng mẫu của hồ sơ $name." 'Danger'
@@ -969,6 +1134,9 @@ $window.Add_Closing({
     }
 })
 
+if (![IO.File]::Exists($python) -and $presetBox.Items.Count) {
+    $engineBox.SelectedValue = 'vieneu'
+}
 if ([IO.File]::Exists($preferencesPath)) {
     try {
         $settings = [IO.File]::ReadAllText($preferencesPath) | ConvertFrom-Json
@@ -976,6 +1144,10 @@ if ([IO.File]::Exists($preferencesPath)) {
         $voiceProfile.ItemsSource = @($script:profiles.Keys | Sort-Object)
         $voiceProfile.Text = $settings.profile
         if ($settings.fields) { Apply-Voice $settings.fields }
+        if ($settings.vieneu) { Set-VieNeuFields $settings.vieneu }
+        if ($settings.engine -eq 'vieneu' -or (![IO.File]::Exists($python) -and $presetBox.Items.Count)) {
+            $engineBox.SelectedValue = 'vieneu'
+        }
         $script:customOutput = [bool]$settings.customOutput
         $script:outputFolder = [string]$settings.output
         $outputBox.Text = $script:outputFolder
@@ -985,8 +1157,9 @@ if ([IO.File]::Exists($preferencesPath)) {
         Set-Status "Không đọc được thiết lập đã lưu. $($_.Exception.Message)" 'Warning'
     }
 }
+Update-VoicePanel
 $script:restoring = $false
 if ($script:outputFolder) { Schedule-Scan }
 Update-Buttons
 Update-Layout $window.Width
-[void]$window.ShowDialog()
+if (!$NoShow) { [void]$window.ShowDialog() }
